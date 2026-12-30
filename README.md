@@ -60,7 +60,7 @@ DSH（pi-ai openai-completions）
 
 ## 状态与排错路由（必须通过 DSH 宿主登录态鉴权）
 
-- 路由使用 DSH 宿主连接层鉴权：在提供 `connection.requestRejection(req)` 的版本优先调用；在 DSH 0.4.0-rc.2 上使用等价的 `connection.admit(...)`；拿不到 `connection` 或鉴权抛错时一律拒绝，不会退回到只检查 Host/Origin/回环地址。
+- 路由注册为 `auth: 'required'`，由 DSH `webServer` 在进入 handler 前完成登录态鉴权，并把认证后的 `peer` 作为 handler 第三个参数传入；插件直接使用宿主传入的 `peer`，不再对同一请求二次鉴权。仅当宿主没有提供 `peer` 时才回退到 `connection.requestRejection(req)`（较新 DSH）或 `connection.admit(...)`（DSH 0.4.0-rc.2）；拿不到 `connection` 或鉴权抛错时一律拒绝，不会退回到只检查 Host/Origin/回环地址。
 - `GET /plugins/dsh-qianwen-bridge/status`：登录态、用户 ID/昵称、模型目录来源、是否依赖千问进程（恒为否）等。
 - `GET /plugins/dsh-qianwen-bridge/refresh`：重读本机凭据并强制刷新模型目录。
 - `GET /plugins/dsh-qianwen-bridge/balance`（`?force=1` 穿透 30 秒缓存）：积分余额、5 小时窗口、周额度。
