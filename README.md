@@ -39,7 +39,12 @@ DSH（pi-ai openai-completions）
   千问没有真正可靠的“关闭思考”档位（传 `none` 仍会思考），因此不提供误导性的 Off 档；默认统一为各模型共有的“高”档语义。若手动调用本地 shim，也可直接传 `reasoning_effort`，shim 会透传上游。
 - 额度/会员提示保护：千问把“额度已用尽 / 开通会员恢复额度”当正文下发时识别为额度错误，不冒充模型回答输出。
 - 选中「千问桌面端」模型时，模型选择器左侧显示可用积分（悬停显示 5 小时窗口与周额度剩余量）。
-- **独立设置界面（v0.3.0 新增）**：在 DSH 的 **设置 → 千问桌面端** 有独立管理页（带品牌图标），可查看登录状态、昵称与可用积分（含 5 小时窗口 / 周额度），手动刷新积分与模型目录，查看当前模型列表及各自推理档位，并在界面里修改与保存插件配置；页面底部显示版本、目录来源、模型数量、凭据读取时间等诊断信息。界面只通过本插件自己的宿主路由读写，不调用其它插件，也不读取 DOM。
+- **独立设置界面（v0.3.0 起，v0.4.0 重做）**：在 DSH 的 **设置 → 千问桌面端** 提供仿 Trae / WorkBuddy 的管理卡片：顶部是千问图标、标题与说明，大圆角卡片内分为 **账号 / 模型 / 设置 / 诊断** 四个页签，底部固定「放弃修改 / 保存」栏。
+  - **账号**：显示登录状态、昵称、可用积分（含 5 小时窗口 / 周额度），可一键刷新账号与积分；
+  - **模型**：列出每个模型的厂商、ID、最大上下文、最大输出和推理档位，并可逐模型勾选是否出现在 DSH 模型选择器中（「已启用 N / M 个」）；
+  - **设置**：开关输入框工具栏积分读数、开关第三方模型、开关启动时自动刷新目录、填写千问 `userDataDir`；
+  - **诊断**：插件版本、供应商 ID、目录来源、启用/目录数量、凭据读取时间、是否需要千问进程与调试端口。
+  界面只通过本插件自己的宿主路由读写，不调用其它插件，也不读取 DOM。
 - 账号更替自动生效：每次读取会检查账号文件 mtime/size，在千问重新登录后自动使用新票据。
 
 ## 使用前提
@@ -50,13 +55,15 @@ DSH（pi-ai openai-completions）
 
 ## 配置项
 
-下列配置均可在 **设置 → 千问桌面端 → 插件设置** 中修改并保存（写入 DSH profile 的插件配置，volatile 字段即时生效）；也可以直接编辑 profile 的 `cordis.patch.yml`。
+下列配置均可在 **设置 → 千问桌面端 → 设置 / 模型** 中修改，点击卡片底部「保存」写入 DSH profile 的插件配置（volatile 字段即时生效）；也可以直接编辑 profile 的 `cordis.patch.yml`。
 
 | 配置 | 默认值 | 说明 |
 | --- | --- | --- |
 | `userDataDir` | `""`（自动 `%LOCALAPPDATA%\Qianwen\User Data`） | 千问桌面端 userData 目录 |
 | `includeThirdPartyModels` | `true` | 是否包含千问面板内的第三方模型（DeepSeek / GLM / Kimi / MiniMax 等） |
 | `refreshCatalogOnStart` | `true` | 启动时若本机有千问登录凭据，自动拉取最新模型目录 |
+| `showCreditsBadge` | `true` | 选中千问桌面端模型时，是否在输入框工具栏显示积分读数 |
+| `disabledModelIds` | `[]` | 在 DSH 模型选择器中停用的模型 id 列表（模型目录中仍保留） |
 
 ## 状态与排错路由（必须通过 DSH 宿主登录态鉴权）
 
@@ -64,7 +71,7 @@ DSH（pi-ai openai-completions）
 - `GET /plugins/dsh-qianwen-bridge/status`：登录态、用户 ID/昵称、模型目录来源、是否依赖千问进程（恒为否）等。
 - `GET /plugins/dsh-qianwen-bridge/refresh`：重读本机凭据并强制刷新模型目录。
 - `GET /plugins/dsh-qianwen-bridge/balance`（`?force=1` 穿透 30 秒缓存）：积分余额、5 小时窗口、周额度。
-- `POST /plugins/dsh-qianwen-bridge/config`：保存界面里的插件配置。请求体为 JSON，可包含 `userDataDir`（字符串）、`includeThirdPartyModels`（布尔）、`refreshCatalogOnStart`（布尔）；由宿主 `configEditor` 校验并持久化，随后重读本机凭据并刷新模型目录。与其它路由一样必须通过 DSH 宿主登录态鉴权，未登录返回 401。
+- `POST /plugins/dsh-qianwen-bridge/config`：保存界面里的插件配置。请求体为 JSON，可包含 `userDataDir`（字符串）、`includeThirdPartyModels` / `refreshCatalogOnStart` / `showCreditsBadge`（布尔）、`disabledModelIds`（字符串数组）；由宿主 `configEditor` 校验并持久化，随后重读本机凭据、刷新模型目录并通知适配器重建模型快照。与其它路由一样必须通过 DSH 宿主登录态鉴权，未登录返回 401。
 
 ## 本机缓存与隐私
 

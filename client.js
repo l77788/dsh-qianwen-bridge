@@ -1,7 +1,8 @@
 /**
  * dsh-qianwen-bridge 的 Web 客户端：
  *  1. 输入框积分读数：只在会话选中「千问桌面端」（provider = qianwen）的模型时显示。
- *  2. 设置 → 千问桌面端：独立的账号 / 积分 / 模型与配置管理页面。
+ *  2. 设置 → 千问桌面端：与 Trae / WorkBuddy 同款结构的独立管理卡片
+ *     （图标 + 标题说明 + 页签 账号 / 模型 / 设置 / 诊断 + 底部保存栏）。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-qianwen-bridge',
@@ -17,36 +18,53 @@ window.__ModuleLoader__.load({
     const SETTINGS_SECTION_ID = 'dsh-qianwen-bridge'
     const LOCALE_NS = 'settings.qianwen'
     const API = '/plugins/dsh-qianwen-bridge'
+    const CONFIG_CHANGED_EVENT = 'dsh-qianwen-config-changed'
 
     const ZH = {
       navPanel: '千问桌面端',
+      pageTitle: '接入使用千问积分与模型（dsh-qianwen-bridge）',
+      pageIntro: '在 DSH 中使用千问桌面端模型并随时查看剩余积分；纯本地离线签名，无需运行千问客户端，也不需要调试端口。',
+      tabAccount: '账号',
+      tabModels: '模型',
+      tabSettings: '设置',
+      tabDiagnostics: '诊断',
       accountHeading: '账号与积分',
+      accountHint: '本机千问桌面端登录态自动读取；更换账号后在千问客户端重新登录即可，无需重新配置。',
+      accountSubline: '千问桌面端 · 纯本地离线签名，无需运行客户端',
+      accountNameFallback: '千问桌面端账号',
+      currentAccount: '当前账号',
       signedIn: '已登录',
       signedOut: '未登录',
       balanceLabel: '可用积分',
       exceeded: '额度已用尽',
-      refreshBalance: '刷新积分',
-      refreshCatalog: '刷新模型目录',
+      refreshAccount: '刷新账号与积分',
       refreshing: '刷新中…',
       balanceRefreshed: '积分已刷新',
-      catalogRefreshed: '模型目录已刷新：{n} 个模型',
-      catalogRefreshFailed: '模型目录刷新失败：{msg}',
-      balanceError: '读取积分失败：{msg}',
       actionFailed: '操作失败：{msg}',
-      signedOutHint: '未在本机找到千问桌面端登录凭据。请先打开千问桌面端并登录一次；之后千问可以关闭，回到这里点击「刷新积分」即可。',
+      balanceError: '读取积分失败：{msg}',
+      signedOutHint: '未在本机找到千问桌面端登录凭据。请先打开千问桌面端并登录一次；之后千问可以关闭，回到这里点击「刷新账号与积分」即可。',
       offlineNote: '纯本地离线签名：无需运行千问桌面端，也不使用调试端口。更改账号后在千问客户端重新登录，本插件会自动重读本机账号文件。',
       fiveHour: '5 小时窗口剩余 {a} / {b}',
       weekly: '周额度剩余 {a} / {b}',
       modelsHeading: '模型',
-      modelsCount: '共 {n} 个',
-      modelsHint: '以下模型会出现在 DSH 的模型选择器中；推理档位按各模型在千问面板里的实际配置显示。',
-      effortSummary: '推理档位：{labels}（默认 {def}）',
+      modelsEnabledCount: '已启用 {enabled} / {total} 个',
+      modelsHint: '勾选要出现在 DSH 模型选择器里的模型；推理档位按各模型在千问面板里的实际配置显示。',
+      effortSummary: '推理强度：{labels}（默认 {def}）',
       noReasoning: '无推理档位',
       modelsEmpty: '暂未读取到模型目录。',
       catalogError: '最近一次目录刷新失败：{msg}',
-      settingsHeading: '插件设置',
+      catalogRefreshed: '模型目录已刷新：{n} 个模型',
+      catalogRefreshFailed: '模型目录刷新失败：{msg}',
+      refreshFromQianwen: '从千问刷新',
+      contextWindowLabel: '最大上下文',
+      maxTokensLabel: '最大输出',
+      settingsDisplayHeading: '显示',
+      settingsCatalogHeading: '模型目录',
+      settingsDataHeading: '数据目录',
+      settingShowCreditsBadge: '在输入框工具栏显示积分读数',
+      settingShowCreditsBadgeDesc: '选中「千问桌面端」模型时，在输入框工具栏显示可用积分（悬停可见 5 小时窗口与周额度）。关闭后只在设置页查看积分。',
       settingIncludeThirdParty: '包含第三方模型',
-      settingIncludeThirdPartyDesc: '在模型选择器中显示千问面板里的 DeepSeek、GLM、Kimi、MiniMax 等非千问模型。',
+      settingIncludeThirdPartyDesc: '在千问模型目录中显示 DeepSeek、GLM、Kimi、MiniMax 等非千问模型；关闭后目录只保留千问自家模型。',
       settingRefreshOnStart: '启动时自动刷新模型目录',
       settingRefreshOnStartDesc: 'DSH 启动时通过本机千问登录态读取最新目录；失败时回退到内置实测快照。',
       settingUserDataDir: '千问 userData 目录',
@@ -54,7 +72,7 @@ window.__ModuleLoader__.load({
       settingUserDataDirPlaceholder: '%LOCALAPPDATA%\\Qianwen\\User Data',
       save: '保存',
       saving: '保存中…',
-      discard: '放弃更改',
+      discard: '放弃修改',
       saved: '设置已保存',
       saveFailed: '保存失败：{msg}',
       savedButCatalogFailed: '设置已保存，但模型目录刷新失败：{msg}',
@@ -85,33 +103,49 @@ window.__ModuleLoader__.load({
 
     const EN = {
       navPanel: 'Qianwen Desktop',
+      pageTitle: 'Use Qianwen credits and models in DSH (dsh-qianwen-bridge)',
+      pageIntro: 'Use Qianwen desktop models inside DSH and check remaining credits anytime. Pure local offline signing: the Qianwen client does not need to run and no debugging port is required.',
+      tabAccount: 'Account',
+      tabModels: 'Models',
+      tabSettings: 'Settings',
+      tabDiagnostics: 'Diagnostics',
       accountHeading: 'Account & credits',
+      accountHint: 'The local Qianwen desktop sign-in is read automatically. After changing accounts, sign in again in Qianwen; no reconfiguration is needed.',
+      accountSubline: 'Qianwen Desktop · pure local offline signing, no client process required',
+      accountNameFallback: 'Qianwen desktop account',
+      currentAccount: 'current account',
       signedIn: 'Signed in',
       signedOut: 'Not signed in',
       balanceLabel: 'credits available',
       exceeded: 'Quota exhausted',
-      refreshBalance: 'Refresh credits',
-      refreshCatalog: 'Refresh models',
+      refreshAccount: 'Refresh account & credits',
       refreshing: 'Refreshing…',
       balanceRefreshed: 'Credits refreshed',
-      catalogRefreshed: 'Model catalog refreshed: {n} models',
-      catalogRefreshFailed: 'Model catalog refresh failed: {msg}',
-      balanceError: 'Could not read credits: {msg}',
       actionFailed: 'Action failed: {msg}',
-      signedOutHint: 'No Qianwen desktop sign-in was found on this machine. Sign in once in the Qianwen desktop app; afterwards Qianwen can be closed and you can click "Refresh credits" here.',
+      balanceError: 'Could not read credits: {msg}',
+      signedOutHint: 'No Qianwen desktop sign-in was found on this machine. Sign in once in the Qianwen desktop app; afterwards Qianwen can be closed and you can click "Refresh account & credits" here.',
       offlineNote: 'Pure local offline signing: the Qianwen desktop app does not need to run and no debugging port is used. After changing accounts, sign in again in Qianwen; this plugin re-reads the local account file automatically.',
       fiveHour: '5-hour window remaining {a} / {b}',
       weekly: 'Weekly quota remaining {a} / {b}',
       modelsHeading: 'Models',
-      modelsCount: '{n} total',
-      modelsHint: 'These models appear in the DSH model picker. Reasoning levels reflect each model’s actual configuration in the Qianwen panel.',
+      modelsEnabledCount: '{enabled} of {total} enabled',
+      modelsHint: 'Tick the models that should appear in the DSH model picker. Reasoning levels reflect each model’s actual configuration in the Qianwen panel.',
       effortSummary: 'Reasoning levels: {labels} (default {def})',
       noReasoning: 'No reasoning levels',
       modelsEmpty: 'No model catalog has been loaded yet.',
       catalogError: 'Last catalog refresh failed: {msg}',
-      settingsHeading: 'Plugin settings',
+      catalogRefreshed: 'Model catalog refreshed: {n} models',
+      catalogRefreshFailed: 'Model catalog refresh failed: {msg}',
+      refreshFromQianwen: 'Refresh from Qianwen',
+      contextWindowLabel: 'Max context',
+      maxTokensLabel: 'Max output',
+      settingsDisplayHeading: 'Display',
+      settingsCatalogHeading: 'Model catalog',
+      settingsDataHeading: 'Data directory',
+      settingShowCreditsBadge: 'Show credits in the composer toolbar',
+      settingShowCreditsBadgeDesc: 'When a Qianwen Desktop model is selected, show available credits in the composer toolbar (hover for the 5-hour window and weekly quota). When off, credits remain visible on this settings page.',
       settingIncludeThirdParty: 'Include third-party models',
-      settingIncludeThirdPartyDesc: 'Show non-Qianwen models from the Qianwen panel (DeepSeek, GLM, Kimi, MiniMax, …) in the model picker.',
+      settingIncludeThirdPartyDesc: 'Include non-Qianwen models from the Qianwen catalog (DeepSeek, GLM, Kimi, MiniMax, …). When off, only Qianwen’s own models remain.',
       settingRefreshOnStart: 'Refresh model catalog on start',
       settingRefreshOnStartDesc: 'Read the latest catalog through the local Qianwen sign-in when DSH starts; fall back to the built-in snapshot on failure.',
       settingUserDataDir: 'Qianwen userData directory',
@@ -119,7 +153,7 @@ window.__ModuleLoader__.load({
       settingUserDataDirPlaceholder: '%LOCALAPPDATA%\\Qianwen\\User Data',
       save: 'Save',
       saving: 'Saving…',
-      discard: 'Discard',
+      discard: 'Discard changes',
       saved: 'Settings saved',
       saveFailed: 'Save failed: {msg}',
       savedButCatalogFailed: 'Settings saved, but model catalog refresh failed: {msg}',
@@ -152,9 +186,7 @@ window.__ModuleLoader__.load({
       let value = ''
       try { value = String(t(key)) } catch { value = key }
       if (value === key) value = (ZH[key] ?? key)
-      if (vars) {
-        value = value.replace(/\{(\w+)\}/g, (_, name) => (vars[name] === undefined ? '' : String(vars[name])))
-      }
+      if (vars) value = value.replace(/\{(\w+)\}/g, (_, name) => (vars[name] === undefined ? '' : String(vars[name])))
       return value
     }
 
@@ -162,6 +194,13 @@ window.__ModuleLoader__.load({
       if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
       if (Number.isInteger(value)) return String(value)
       return value.toFixed(2).replace(/\.?0+$/u, '')
+    }
+
+    function formatTokens(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '—'
+      if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(2))}M`
+      if (value >= 1024) return `${Number((value / 1024).toFixed(1))}K`
+      return String(Math.round(value))
     }
 
     function formatTime(ms) {
@@ -175,7 +214,15 @@ window.__ModuleLoader__.load({
         userDataDir: typeof c.userDataDir === 'string' ? c.userDataDir : '',
         includeThirdPartyModels: c.includeThirdPartyModels !== false,
         refreshCatalogOnStart: c.refreshCatalogOnStart !== false,
+        showCreditsBadge: c.showCreditsBadge !== false,
+        disabledModelIds: Array.isArray(c.disabledModelIds) ? c.disabledModelIds.filter((id) => typeof id === 'string') : [],
       }
+    }
+
+    function sameStringArray(a, b) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+      return true
     }
 
     function sameConfig(a, b) {
@@ -183,6 +230,8 @@ window.__ModuleLoader__.load({
         && a.userDataDir === b.userDataDir
         && a.includeThirdPartyModels === b.includeThirdPartyModels
         && a.refreshCatalogOnStart === b.refreshCatalogOnStart
+        && a.showCreditsBadge === b.showCreditsBadge
+        && sameStringArray(a.disabledModelIds, b.disabledModelIds)
     }
 
     function errorText(error) {
@@ -196,12 +245,7 @@ window.__ModuleLoader__.load({
       const opts = options || {}
       const headers = { accept: 'application/json', ...(opts.headers || {}) }
       if (opts.body !== undefined) headers['content-type'] = 'application/json'
-      const res = await fetch(url, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        ...opts,
-        headers,
-      })
+      const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...opts, headers })
       let body
       try { body = await res.json() } catch { body = undefined }
       if (!res.ok) {
@@ -219,35 +263,63 @@ window.__ModuleLoader__.load({
         flexDirection: 'column',
         gap: 16,
         width: '100%',
-        maxWidth: 900,
+        maxWidth: 940,
         margin: '0 auto',
-        padding: '4px 0 32px',
+        padding: '8px 0 32px',
         boxSizing: 'border-box',
         color: 'var(--dsw-alias-label-primary)',
         fontSize: 13,
         lineHeight: 1.55,
       },
-      card: {
+      mainCard: {
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
-        padding: '18px 20px',
-        border: '1px solid var(--dsw-alias-border-l1)',
-        borderRadius: 12,
+        padding: '18px 20px 16px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 16,
         background: 'var(--dsw-alias-bg-layer-1)',
       },
-      cardHeader: {
+      innerBox: {
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        flexWrap: 'wrap',
+        flexDirection: 'column',
+        gap: 10,
+        padding: 16,
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 12,
+        background: 'var(--dsw-alias-bg-base)',
       },
-      cardTitle: {
+      listBox: {
+        display: 'flex',
+        flexDirection: 'column',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 10,
+        overflow: 'hidden',
+        background: 'var(--dsw-alias-bg-base)',
+      },
+      pageTitle: {
         margin: 0,
+        fontSize: 18,
+        fontWeight: 700,
+        lineHeight: 1.4,
+        color: 'var(--dsw-alias-label-primary)',
+      },
+      pageIntro: {
+        margin: '2px 0 0',
+        fontSize: 12,
+        lineHeight: 1.6,
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      sectionHeading: {
         fontSize: 14,
         fontWeight: 600,
         lineHeight: 1.4,
+      },
+      subHeading: {
+        margin: '16px 0 2px',
+        fontSize: 13,
+        fontWeight: 600,
+        lineHeight: 1.4,
+        color: 'var(--dsw-alias-label-primary)',
       },
       meta: {
         fontSize: 12,
@@ -309,9 +381,7 @@ window.__ModuleLoader__.load({
             height: 32,
             padding: '0 12px',
             borderRadius: 8,
-            border: props.primary
-              ? '1px solid var(--dsw-alias-brand-primary)'
-              : '1px solid var(--dsw-alias-border-l2)',
+            border: props.primary ? '1px solid var(--dsw-alias-brand-primary)' : '1px solid var(--dsw-alias-border-l2)',
             background: props.primary ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
             color: props.primary ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-primary)',
             fontFamily: 'inherit',
@@ -350,6 +420,7 @@ window.__ModuleLoader__.load({
             cursor: disabled ? 'default' : 'pointer',
             opacity: disabled ? 0.55 : 1,
             boxSizing: 'border-box',
+            flexShrink: 0,
           },
         },
         h('span', {
@@ -367,22 +438,76 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Section(props) {
+    function Checkbox(props) {
+      const disabled = props.disabled === true
+      return h('input', {
+        type: 'checkbox',
+        checked: props.checked === true,
+        disabled,
+        'aria-label': props.label,
+        onChange: (event) => { if (!disabled && typeof props.onChange === 'function') props.onChange(event.target.checked) },
+        style: {
+          width: 16,
+          height: 16,
+          margin: 0,
+          flexShrink: 0,
+          accentColor: 'var(--dsw-alias-brand-primary)',
+          cursor: disabled ? 'default' : 'pointer',
+        },
+      })
+    }
+
+    function TabBar(props) {
       return h(
-        'section',
-        { style: S.card },
-        h(
-          'div',
-          { style: S.cardHeader },
-          h(
-            'div',
-            { style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', minWidth: 0 } },
-            h('h3', { style: S.cardTitle }, props.title),
-            props.meta ? h('span', { style: S.meta }, props.meta) : null,
-          ),
-          props.actions ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } }, props.actions) : null,
-        ),
-        props.children,
+        'div',
+        {
+          role: 'tablist',
+          style: {
+            display: 'flex',
+            gap: 20,
+            borderBottom: '1px solid var(--dsw-alias-border-l1)',
+            marginBottom: 16,
+          },
+        },
+        props.tabs.map((tab) => {
+          const active = props.active === tab.id
+          return h(
+            'button',
+            {
+              key: tab.id,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': active,
+              onClick: () => props.onChange(tab.id),
+              style: {
+                position: 'relative',
+                border: 'none',
+                background: 'transparent',
+                padding: '2px 2px 10px',
+                fontFamily: 'inherit',
+                fontSize: 13,
+                fontWeight: active ? 600 : 400,
+                color: active ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+                cursor: 'pointer',
+              },
+            },
+            tab.label,
+            active
+              ? h('span', {
+                  'aria-hidden': true,
+                  style: {
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: -1,
+                    height: 2,
+                    borderRadius: 2,
+                    background: 'var(--dsw-alias-label-primary)',
+                  },
+                })
+              : null,
+          )
+        }),
       )
     }
 
@@ -396,11 +521,34 @@ window.__ModuleLoader__.load({
             justifyContent: 'space-between',
             gap: 16,
             padding: '9px 0',
-            borderTop: '1px solid var(--dsw-alias-border-l1)',
+            borderTop: props.first === true ? 'none' : '1px solid var(--dsw-alias-border-l1)',
           },
         },
         h('span', { style: { color: 'var(--dsw-alias-label-secondary)', flexShrink: 0 } }, props.label),
         h('span', { style: { textAlign: 'right', wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' } }, props.value),
+      )
+    }
+
+    function FieldRow(props) {
+      return h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 24,
+            padding: '12px 0',
+            borderTop: props.first === true ? 'none' : '1px solid var(--dsw-alias-border-l1)',
+          },
+        },
+        h(
+          'div',
+          { style: { flex: 1, minWidth: 0 } },
+          h('div', { style: { fontWeight: 500, fontSize: 13 } }, props.title),
+          props.description ? h('div', { style: { ...S.hint, marginTop: 2 } }, props.description) : null,
+        ),
+        props.control ? h('div', { style: { flexShrink: 0, paddingTop: 1 } }, props.control) : null,
       )
     }
 
@@ -424,7 +572,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function QinwenBrandIcon(props) {
+    function QianwenBrandIcon(props) {
       const size = typeof props?.size === 'number' ? props.size : 16
       return h(
         'svg',
@@ -434,7 +582,7 @@ window.__ModuleLoader__.load({
           viewBox: '0 0 36 36',
           fill: 'none',
           'aria-hidden': true,
-          style: { display: 'block', opacity: props?.active === false ? 0.72 : 1 },
+          style: { display: 'block', flexShrink: 0, opacity: props?.active === false ? 0.72 : 1 },
         },
         h(
           'defs',
@@ -477,6 +625,7 @@ window.__ModuleLoader__.load({
           exceeded: body.quota?.exceeded === true,
           fiveHour: body.fiveHour,
           weekly: body.weekly,
+          showCreditsBadge: body.showCreditsBadge !== false,
         }
       } catch {
         return undefined
@@ -510,16 +659,19 @@ window.__ModuleLoader__.load({
         void read()
         const timer = window.setInterval(() => { void read() }, POLL_INTERVAL_MS)
         const onFocus = () => { void read() }
+        const onConfigChanged = () => { void read() }
         window.addEventListener('focus', onFocus)
+        window.addEventListener(CONFIG_CHANGED_EVENT, onConfigChanged)
         return () => {
           mounted.current = false
           controller.abort()
           window.clearInterval(timer)
           window.removeEventListener('focus', onFocus)
+          window.removeEventListener(CONFIG_CHANGED_EVENT, onConfigChanged)
         }
       }, [mine])
 
-      if (!mine || balance === undefined) return null
+      if (!mine || balance === undefined || balance.showCreditsBadge === false) return null
 
       const extra = []
       if (balance.fiveHour) extra.push(text(translate, 'badgeFiveHour', { a: String(balance.fiveHour.remaining), b: String(balance.fiveHour.total) }))
@@ -544,50 +696,55 @@ window.__ModuleLoader__.load({
           },
         },
         h(CoinGlyph, null),
-        h(
-          'span',
-          {
-            style: {
-              fontSize: 12,
-              lineHeight: 1,
-              fontVariantNumeric: 'tabular-nums',
-            },
-          },
-          balance.label,
-        ),
+        h('span', { style: { fontSize: 12, lineHeight: 1, fontVariantNumeric: 'tabular-nums' } }, balance.label),
       )
     }
 
-    function ModelRow({ model, t }) {
+    function ModelRow(props) {
+      const { model, t, enabled, disabled, first } = props
       const efforts = Array.isArray(model.efforts) ? model.efforts : []
       const labels = efforts.map((e) => e.label || e.id).join(' / ')
       const def = efforts.find((e) => e.id === model.defaultEffort)
+      const onToggle = props.onToggle
       return h(
-        'div',
+        'label',
         {
           style: {
             display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-            padding: '10px 0',
-            borderTop: '1px solid var(--dsw-alias-border-l1)',
+            alignItems: 'flex-start',
+            gap: 10,
+            padding: '12px 14px',
+            borderTop: first ? 'none' : '1px solid var(--dsw-alias-border-l1)',
+            cursor: disabled ? 'default' : 'pointer',
+            opacity: enabled ? 1 : 0.55,
+            background: enabled ? 'transparent' : 'var(--dsw-alias-bg-layer-1)',
           },
         },
+        h(Checkbox, {
+          checked: enabled,
+          disabled,
+          label: String(model.name || model.id),
+          onChange: (value) => { if (typeof onToggle === 'function') onToggle(value) },
+        }),
         h(
           'div',
-          { style: { minWidth: 180, flex: '1 1 220px' } },
-          h('div', { style: { fontWeight: 500, fontSize: 13 } }, model.name || model.id),
-          h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', wordBreak: 'break-all' } }, model.id),
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', flex: '1 1 260px' } },
-          model.vendor ? h('span', { style: S.tag }, model.vendor) : null,
-          efforts.length > 0
-            ? h('span', { style: S.meta }, text(t, 'effortSummary', { labels, def: def ? (def.label || def.id) : '' }))
-            : h('span', { style: S.meta }, text(t, 'noReasoning')),
+          { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 } },
+          h(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            h('span', { style: { fontWeight: 600, fontSize: 13 } }, model.name || model.id),
+            model.vendor ? h('span', { style: S.tag }, model.vendor) : null,
+            h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', wordBreak: 'break-all' } }, model.id),
+          ),
+          h(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', gap: '2px 12px', flexWrap: 'wrap', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
+            h('span', null, `${text(t, 'contextWindowLabel')} ${formatTokens(model.contextWindow)}`),
+            h('span', null, `${text(t, 'maxTokensLabel')} ${formatTokens(model.maxTokens)}`),
+            efforts.length > 0
+              ? h('span', null, text(t, 'effortSummary', { labels, def: def ? (def.label || def.id) : '' }))
+              : h('span', null, text(t, 'noReasoning')),
+          ),
         ),
       )
     }
@@ -605,6 +762,7 @@ window.__ModuleLoader__.load({
       const [saved, setSaved] = useState(null)
       const [saving, setSaving] = useState(false)
       const [saveMessage, setSaveMessage] = useState(null)
+      const [activeTab, setActiveTab] = useState('account')
       const alive = useRef(true)
       const savedRef = useRef(null)
 
@@ -693,10 +851,10 @@ window.__ModuleLoader__.load({
         if (saving || busy !== '' || draft === null || sameConfig(draft, saved)) return
         setSaving(true)
         setSaveMessage(null)
-        setActionError('')
-        setNotice('')
         try {
           const body = await requestJson(`${API}/config`, { method: 'POST', body: JSON.stringify(draft) })
+          // 服务端已经保存成功：即使设置页此刻被关闭，也要通知输入框积分读数重新读取显示开关。
+          try { window.dispatchEvent(new Event(CONFIG_CHANGED_EVENT)) } catch {}
           if (!alive.current) return
           const next = normalizeConfig(body && body.config)
           savedRef.current = next
@@ -713,6 +871,10 @@ window.__ModuleLoader__.load({
           } catch (refreshError) {
             if (alive.current) setSaveMessage({ kind: 'error', text: text(t, 'statusRefreshFailed', { msg: errorText(refreshError) }) })
           }
+          try {
+            const b = await requestJson(`${API}/balance`)
+            if (alive.current && b) setBalance(b)
+          } catch {}
         } catch (error) {
           if (alive.current) setSaveMessage({ kind: 'error', text: text(t, 'saveFailed', { msg: errorText(error) }) })
         } finally {
@@ -721,22 +883,20 @@ window.__ModuleLoader__.load({
       }
 
       if (status === null && loading) {
-        return h(
-          'div',
-          { style: S.page },
-          h('section', { style: S.card }, h('div', { role: 'status', style: S.meta }, text(t, 'loading'))),
-        )
+        return h('div', { style: { ...S.page, maxWidth: 940 } }, h('div', { role: 'status', style: S.meta }, text(t, 'loading')))
       }
 
       if (status === null) {
         return h(
           'div',
-          { style: S.page },
+          { style: { ...S.page, maxWidth: 940 } },
           h(
-            'section',
-            { style: S.card },
-            h('p', { role: 'alert', style: S.error }, loadError || text(t, 'loadFailed', { msg: '—' })),
-            h('div', null, h(Button, { onClick: () => { void loadAll(true) } }, text(t, 'retry'))),
+            'div',
+            { style: S.mainCard },
+            h('div', { style: S.innerBox },
+              h('p', { role: 'alert', style: S.error }, loadError || text(t, 'loadFailed', { msg: '—' })),
+              h('div', null, h(Button, { onClick: () => { void loadAll(true) } }, text(t, 'retry'))),
+            ),
           ),
         )
       }
@@ -752,105 +912,156 @@ window.__ModuleLoader__.load({
       const busyNow = busy !== '' || saving
       const config = draft || normalizeConfig(saved)
       const readAt = formatTime(status.credentialFileReadAtMs)
+      const disabledSet = new Set(config.disabledModelIds)
+      const enabledCount = models.filter((m) => !disabledSet.has(m.id)).length
 
       const updateDraft = (key, value) => {
         setSaveMessage(null)
         setDraft((prev) => ({ ...(prev || normalizeConfig(saved)), [key]: value }))
+      }
+      const toggleModel = (id, enabled) => {
+        const next = new Set(config.disabledModelIds)
+        if (enabled) next.delete(id)
+        else next.add(id)
+        updateDraft('disabledModelIds', Array.from(next).sort())
       }
 
       const extraQuota = []
       if (quota && balance.fiveHour) extraQuota.push(text(t, 'fiveHour', { a: String(balance.fiveHour.remaining), b: String(balance.fiveHour.total) }))
       if (quota && balance.weekly) extraQuota.push(text(t, 'weekly', { a: String(balance.weekly.remaining), b: String(balance.weekly.total) }))
 
-      return h(
-        'div',
-        { style: S.page },
-
-        // ── 账号与积分 ─────────────────────────────────────────────
-        h(
-          Section,
-          {
-            title: text(t, 'accountHeading'),
-            actions: [
-              h(Button, { key: 'balance', disabled: busyNow, onClick: () => { void onRefreshBalance() } }, busy === 'balance' ? text(t, 'refreshing') : text(t, 'refreshBalance')),
-              h(Button, { key: 'catalog', disabled: busyNow, onClick: () => { void onRefreshCatalog() } }, busy === 'catalog' ? text(t, 'refreshing') : text(t, 'refreshCatalog')),
-            ],
-          },
+      function renderAccountTab() {
+        return h(
+          'div',
+          { role: 'tabpanel', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-            h('span', { 'aria-hidden': true, style: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: signedIn ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-warn-primary)' } }),
-            h('span', { style: { fontWeight: 600, fontSize: 14 } }, signedIn ? text(t, 'signedIn') : text(t, 'signedOut')),
-            signedIn && status.nickname ? h('span', { style: S.meta }, `· ${status.nickname}`) : null,
+            { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
+            h(
+              'div',
+              null,
+              h('div', { style: S.sectionHeading }, text(t, 'accountHeading')),
+              h('div', { style: { ...S.hint, marginTop: 2 } }, text(t, 'accountHint')),
+            ),
+            h(Button, { disabled: busyNow, onClick: () => { void onRefreshBalance() } }, busy === 'balance' ? text(t, 'refreshing') : text(t, 'refreshAccount')),
           ),
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' } },
-            h('span', { style: { fontSize: 30, fontWeight: 600, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: exceeded ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-primary)' } }, balanceLabel !== undefined ? balanceLabel : text(t, 'balancePlaceholder')),
-            h('span', { style: S.meta }, text(t, 'balanceLabel')),
-            exceeded ? h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)' } }, text(t, 'exceeded')) : null,
+            { style: S.innerBox },
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' } },
+              h(
+                'div',
+                { style: { minWidth: 180, display: 'flex', flexDirection: 'column', gap: 4 } },
+                h(
+                  'div',
+                  { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                  h('span', { 'aria-hidden': true, style: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: signedIn ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-warn-primary)' } }),
+                  h('span', { style: { fontWeight: 600, fontSize: 14 } }, signedIn ? (status.nickname || text(t, 'accountNameFallback')) : text(t, 'signedOut')),
+                  signedIn ? h('span', { style: S.tag }, text(t, 'currentAccount')) : null,
+                ),
+                h('div', { style: S.hint }, text(t, 'accountSubline')),
+              ),
+              h(
+                'div',
+                { style: { textAlign: 'right', minWidth: 110 } },
+                h('div', { style: S.meta }, text(t, 'balanceLabel')),
+                h('div', { style: { fontSize: 30, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: exceeded ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-primary)' } }, balanceLabel !== undefined ? balanceLabel : text(t, 'balancePlaceholder')),
+                exceeded ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)' } }, text(t, 'exceeded')) : null,
+              ),
+            ),
+            extraQuota.length > 0 ? h('div', { style: { ...S.hint, paddingTop: 10, borderTop: '1px solid var(--dsw-alias-border-l1)' } }, extraQuota.join(' · ')) : null,
           ),
-          extraQuota.length > 0 ? h('div', { style: S.meta }, extraQuota.join(' · ')) : null,
           balanceError ? h('p', { role: 'alert', style: S.error }, text(t, 'balanceError', { msg: balanceError })) : null,
           !signedIn ? h('p', { style: S.hint }, text(t, 'signedOutHint')) : null,
           status.error ? h('p', { role: 'alert', style: S.error }, String(status.error)) : null,
           actionError ? h('p', { role: 'alert', style: S.error }, actionError) : null,
           notice ? h('p', { role: 'status', style: S.success }, notice) : null,
           h('p', { style: S.hint }, text(t, 'offlineNote')),
-        ),
+        )
+      }
 
-        // ── 模型 ──────────────────────────────────────────────────
-        h(
-          Section,
-          { title: text(t, 'modelsHeading'), meta: text(t, 'modelsCount', { n: models.length }) },
-          h('p', { style: S.hint }, text(t, 'modelsHint')),
-          status.catalogError ? h('p', { role: 'alert', style: S.error }, text(t, 'catalogError', { msg: status.catalogError })) : null,
-          models.length === 0
-            ? h('p', { style: S.hint }, text(t, 'modelsEmpty'))
-            : h('div', null, models.map((m, index) => h(ModelRow, { key: m.id || String(index), model: m, t }))),
-        ),
-
-        // ── 插件设置 ──────────────────────────────────────────────
-        h(
-          Section,
-          { title: text(t, 'settingsHeading'), meta: dirty ? text(t, 'unsaved') : null },
-          !editable ? h('p', { role: 'alert', style: S.error }, text(t, 'configUnavailable')) : null,
+      function renderModelsTab() {
+        return h(
+          'div',
+          { role: 'tabpanel', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 24, paddingBottom: 12 } },
+            { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
             h(
               'div',
-              { style: { flex: 1, minWidth: 0 } },
-              h('div', { style: { fontWeight: 500 } }, text(t, 'settingIncludeThirdParty')),
-              h('div', { style: { ...S.hint, marginTop: 2 } }, text(t, 'settingIncludeThirdPartyDesc')),
+              null,
+              h('div', { style: S.sectionHeading }, text(t, 'modelsHeading')),
+              h('div', { style: { ...S.hint, marginTop: 2 } }, text(t, 'modelsEnabledCount', { enabled: enabledCount, total: models.length })),
             ),
-            h(Switch, {
+            h(Button, { disabled: busyNow, onClick: () => { void onRefreshCatalog() } }, busy === 'catalog' ? text(t, 'refreshing') : text(t, 'refreshFromQianwen')),
+          ),
+          h('p', { style: S.hint }, text(t, 'modelsHint')),
+          status.catalogError ? h('p', { role: 'alert', style: S.error }, text(t, 'catalogError', { msg: status.catalogError })) : null,
+          actionError ? h('p', { role: 'alert', style: S.error }, actionError) : null,
+          notice ? h('p', { role: 'status', style: S.success }, notice) : null,
+          models.length === 0
+            ? h('p', { style: S.hint }, text(t, 'modelsEmpty'))
+            : h(
+                'div',
+                { style: S.listBox },
+                models.map((m, index) => h(ModelRow, {
+                  key: m.id || String(index),
+                  model: m,
+                  t,
+                  enabled: !disabledSet.has(m.id),
+                  disabled: !editable || busyNow,
+                  first: index === 0,
+                  onToggle: (value) => toggleModel(m.id, value),
+                })),
+              ),
+        )
+      }
+
+      function renderSettingsTab() {
+        return h(
+          'div',
+          { role: 'tabpanel', style: { display: 'flex', flexDirection: 'column' } },
+          !editable ? h('p', { role: 'alert', style: S.error }, text(t, 'configUnavailable')) : null,
+          h('div', { style: { ...S.sectionHeading, marginBottom: 2 } }, text(t, 'settingsDisplayHeading')),
+          h(FieldRow, {
+            first: true,
+            title: text(t, 'settingShowCreditsBadge'),
+            description: text(t, 'settingShowCreditsBadgeDesc'),
+            control: h(Switch, {
+              checked: config.showCreditsBadge,
+              disabled: !editable || busyNow,
+              label: text(t, 'settingShowCreditsBadge'),
+              onChange: (value) => updateDraft('showCreditsBadge', value),
+            }),
+          }),
+          h('div', { style: S.subHeading }, text(t, 'settingsCatalogHeading')),
+          h(FieldRow, {
+            title: text(t, 'settingIncludeThirdParty'),
+            description: text(t, 'settingIncludeThirdPartyDesc'),
+            control: h(Switch, {
               checked: config.includeThirdPartyModels,
-              disabled: !editable || saving,
+              disabled: !editable || busyNow,
               label: text(t, 'settingIncludeThirdParty'),
               onChange: (value) => updateDraft('includeThirdPartyModels', value),
             }),
-          ),
-          h(
-            'div',
-            { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 24, padding: '12px 0', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
-            h(
-              'div',
-              { style: { flex: 1, minWidth: 0 } },
-              h('div', { style: { fontWeight: 500 } }, text(t, 'settingRefreshOnStart')),
-              h('div', { style: { ...S.hint, marginTop: 2 } }, text(t, 'settingRefreshOnStartDesc')),
-            ),
-            h(Switch, {
+          }),
+          h(FieldRow, {
+            title: text(t, 'settingRefreshOnStart'),
+            description: text(t, 'settingRefreshOnStartDesc'),
+            control: h(Switch, {
               checked: config.refreshCatalogOnStart,
-              disabled: !editable || saving,
+              disabled: !editable || busyNow,
               label: text(t, 'settingRefreshOnStart'),
               onChange: (value) => updateDraft('refreshCatalogOnStart', value),
             }),
-          ),
+          }),
+          h('div', { style: S.subHeading }, text(t, 'settingsDataHeading')),
           h(
             'div',
-            { style: { padding: '12px 0 0', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
-            h('label', { htmlFor: 'qianwen-user-data-dir', style: { display: 'block', fontWeight: 500 } }, text(t, 'settingUserDataDir')),
+            { style: { paddingTop: 12, borderTop: '1px solid var(--dsw-alias-border-l1)' } },
+            h('label', { htmlFor: 'qianwen-user-data-dir', style: { display: 'block', fontWeight: 500, fontSize: 13 } }, text(t, 'settingUserDataDir')),
             h('div', { style: { ...S.hint, marginTop: 2 } }, text(t, 'settingUserDataDirDesc')),
             h('input', {
               id: 'qianwen-user-data-dir',
@@ -859,7 +1070,7 @@ window.__ModuleLoader__.load({
               placeholder: text(t, 'settingUserDataDirPlaceholder'),
               spellCheck: false,
               autoComplete: 'off',
-              disabled: !editable || saving,
+              disabled: !editable || busyNow,
               onChange: (event) => updateDraft('userDataDir', event.target.value),
               onFocus: (event) => {
                 event.currentTarget.style.borderColor = 'var(--dsw-alias-brand-primary)'
@@ -872,33 +1083,100 @@ window.__ModuleLoader__.load({
               style: { ...S.input, marginTop: 8 },
             }),
           ),
-          saveMessage
-            ? h('p', { role: saveMessage.kind === 'error' ? 'alert' : 'status', style: saveMessage.kind === 'error' ? S.error : S.success }, saveMessage.text)
-            : null,
-          h(
-            'div',
-            { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingTop: 4 } },
-            dirty
-              ? h(Button, { disabled: saving || busy !== '', onClick: () => { setSaveMessage(null); setDraft(saved); setNotice(''); setActionError('') } }, text(t, 'discard'))
-              : null,
-            h(Button, { primary: true, disabled: !editable || !dirty || saving || busy !== '', onClick: () => { void onSave() } }, saving ? text(t, 'saving') : text(t, 'save')),
-          ),
-        ),
+        )
+      }
 
-        // ── 诊断信息 ──────────────────────────────────────────────
-        h(
-          Section,
-          { title: text(t, 'diagnosticsHeading') },
+      function renderDiagnosticsTab() {
+        return h(
+          'div',
+          { role: 'tabpanel', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+          h('div', { style: S.sectionHeading }, text(t, 'diagnosticsHeading')),
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'column', marginTop: -9 } },
-            h(InfoRow, { label: text(t, 'diagVersion'), value: status.version || text(t, 'balancePlaceholder') }),
+            { style: { ...S.innerBox, gap: 0, padding: '0 14px' } },
+            h(InfoRow, { first: true, label: text(t, 'diagVersion'), value: status.version || text(t, 'balancePlaceholder') }),
             h(InfoRow, { label: text(t, 'diagProvider'), value: 'qianwen' }),
             h(InfoRow, { label: text(t, 'diagCatalog'), value: status.catalogSource === 'live' ? text(t, 'sourceLive') : text(t, 'sourceBuiltin') }),
-            h(InfoRow, { label: text(t, 'diagCount'), value: String(status.catalogCount ?? models.length) }),
+            h(InfoRow, { label: text(t, 'diagCount'), value: `${enabledCount} / ${models.length}` }),
             h(InfoRow, { label: text(t, 'diagCredentialRead'), value: readAt || text(t, 'balancePlaceholder') }),
             h(InfoRow, { label: text(t, 'diagClient'), value: status.clientRequired === true ? text(t, 'yes') : text(t, 'no') }),
             h(InfoRow, { label: text(t, 'diagDebugPort'), value: text(t, 'noPort') }),
+          ),
+          h('p', { style: S.hint }, text(t, 'offlineNote')),
+        )
+      }
+
+      const footerMessage = saveMessage
+        ? h('p', { role: saveMessage.kind === 'error' ? 'alert' : 'status', style: saveMessage.kind === 'error' ? S.error : S.success }, saveMessage.text)
+        : dirty
+          ? h('span', { style: S.meta }, text(t, 'unsaved'))
+          : null
+
+      return h(
+        'div',
+        { style: { ...S.page, maxWidth: 940 } },
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'flex-start', gap: 12 } },
+          h(QianwenBrandIcon, { size: 36 }),
+          h(
+            'div',
+            { style: { minWidth: 0 } },
+            h('h2', { style: S.pageTitle }, text(t, 'pageTitle')),
+            h('p', { style: S.pageIntro }, text(t, 'pageIntro')),
+          ),
+        ),
+        h(
+          'div',
+          { style: S.mainCard },
+          h(TabBar, {
+            active: activeTab,
+            onChange: (id) => { setActiveTab(id); setSaveMessage(null) },
+            tabs: [
+              { id: 'account', label: text(t, 'tabAccount') },
+              { id: 'models', label: text(t, 'tabModels') },
+              { id: 'settings', label: text(t, 'tabSettings') },
+              { id: 'diagnostics', label: text(t, 'tabDiagnostics') },
+            ],
+          }),
+          h(
+            'div',
+            { style: { minHeight: 260 } },
+            activeTab === 'account' ? renderAccountTab()
+              : activeTab === 'models' ? renderModelsTab()
+                : activeTab === 'settings' ? renderSettingsTab()
+                  : renderDiagnosticsTab(),
+          ),
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+                marginTop: 18,
+                paddingTop: 12,
+                borderTop: '1px solid var(--dsw-alias-border-l1)',
+              },
+            },
+            h('div', { style: { flex: '1 1 220px', minWidth: 160 } }, footerMessage),
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 } },
+              dirty
+                ? h(Button, {
+                    disabled: saving || busy !== '',
+                    onClick: () => { setSaveMessage(null); setDraft(saved); setNotice(''); setActionError('') },
+                  }, text(t, 'discard'))
+                : null,
+              h(Button, {
+                primary: true,
+                disabled: !editable || !dirty || saving || busy !== '',
+                onClick: () => { void onSave() },
+              }, saving ? text(t, 'saving') : text(t, 'save')),
+            ),
           ),
         ),
       )
@@ -928,7 +1206,7 @@ window.__ModuleLoader__.load({
             try {
               disposers.push(ctx.slots.inject('settings.section.icon', () => ctx.slots.register(
                 { name: 'settings.section.icon', id: SETTINGS_SECTION_ID, locale: LOCALE_NS },
-                QinwenBrandIcon,
+                QianwenBrandIcon,
               )))
             } catch (error) {
               console.error('[dsh-qianwen-bridge] settings nav icon failed to register (page unaffected):', error)
