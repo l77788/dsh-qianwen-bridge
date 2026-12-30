@@ -39,6 +39,7 @@ DSH（pi-ai openai-completions）
   千问没有真正可靠的“关闭思考”档位（传 `none` 仍会思考），因此不提供误导性的 Off 档；默认统一为各模型共有的“高”档语义。若手动调用本地 shim，也可直接传 `reasoning_effort`，shim 会透传上游。
 - 额度/会员提示保护：千问把“额度已用尽 / 开通会员恢复额度”当正文下发时识别为额度错误，不冒充模型回答输出。
 - 选中「千问桌面端」模型时，模型选择器左侧显示可用积分（悬停显示 5 小时窗口与周额度剩余量）。
+- **独立设置界面（v0.3.0 新增）**：在 DSH 的 **设置 → 千问桌面端** 有独立管理页（带品牌图标），可查看登录状态、昵称与可用积分（含 5 小时窗口 / 周额度），手动刷新积分与模型目录，查看当前模型列表及各自推理档位，并在界面里修改与保存插件配置；页面底部显示版本、目录来源、模型数量、凭据读取时间等诊断信息。界面只通过本插件自己的宿主路由读写，不调用其它插件，也不读取 DOM。
 - 账号更替自动生效：每次读取会检查账号文件 mtime/size，在千问重新登录后自动使用新票据。
 
 ## 使用前提
@@ -48,6 +49,8 @@ DSH（pi-ai openai-completions）
 3. DSH 中选「千问桌面端」的模型发送消息即可；不需要配置 API Key，也不需要开任何端口。
 
 ## 配置项
+
+下列配置均可在 **设置 → 千问桌面端 → 插件设置** 中修改并保存（写入 DSH profile 的插件配置，volatile 字段即时生效）；也可以直接编辑 profile 的 `cordis.patch.yml`。
 
 | 配置 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -61,6 +64,7 @@ DSH（pi-ai openai-completions）
 - `GET /plugins/dsh-qianwen-bridge/status`：登录态、用户 ID/昵称、模型目录来源、是否依赖千问进程（恒为否）等。
 - `GET /plugins/dsh-qianwen-bridge/refresh`：重读本机凭据并强制刷新模型目录。
 - `GET /plugins/dsh-qianwen-bridge/balance`（`?force=1` 穿透 30 秒缓存）：积分余额、5 小时窗口、周额度。
+- `POST /plugins/dsh-qianwen-bridge/config`：保存界面里的插件配置。请求体为 JSON，可包含 `userDataDir`（字符串）、`includeThirdPartyModels`（布尔）、`refreshCatalogOnStart`（布尔）；由宿主 `configEditor` 校验并持久化，随后重读本机凭据并刷新模型目录。与其它路由一样必须通过 DSH 宿主登录态鉴权，未登录返回 401。
 
 ## 本机缓存与隐私
 
