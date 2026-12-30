@@ -1,0 +1,72 @@
+{
+  "name": "dsh-qianwen-bridge",
+  "displayName": "DSH 千问 Bridge",
+  "description": "把本机已登录的千问桌面端（Qianwen，非千问办公）模型接入 DeepSeek Harness：纯本地纯 JS 离线签名，无需千问进程或调试端口，支持流式、思考过程、按模型的推理等级选择、工具调用与积分读数。",
+  "version": "0.2.2",
+  "author": "l77788",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/l77788/dsh-qianwen-bridge.git"
+  },
+  "homepage": "https://github.com/l77788/dsh-qianwen-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/l77788/dsh-qianwen-bridge/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh-bundle",
+    "qianwen",
+    "qwen",
+    "千问",
+    "model-provider",
+    "bridge"
+  ],
+  "type": "module",
+  "main": "./lib/index.js",
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "README.md",
+    "NOTICE.md",
+    "LICENSE",
+    "LICENSE.johorion"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.1.0",
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm-pi-ai": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.19.0",
+    "@earendil-works/pi-ai": "^1.3.0 || ^1.11.0"
+  }
+}

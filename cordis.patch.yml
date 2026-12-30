@@ -1,0 +1,5 @@
+# 注册千问桌面端模型路由，不改动 profile 的默认模型。
+# 登录态与签名都来自本机千问客户端，不向任何第三方转发凭据。
+- insert:
+    - id: llm-qianwen
+      name: dsh-qianwen-bridge

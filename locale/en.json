@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Qianwen Bridge",
+    "description": "Client-independent bridge that brings models from a locally signed-in Qianwen desktop app (Qianwen, distinct from QwenWork) into the DSH model picker under the Qianwen Desktop group, with streaming, reasoning output, per-model reasoning effort selection, tool calls, and a credits badge beside the picker. Pure Node.js offline WSG/HMAC request signing: the Qianwen process does not need to be running and no debugging port is used. Sign in once in the Qianwen desktop app on Windows; afterwards Qianwen can be closed. Conversations consume Qianwen account credits. Plugin settings allow hiding third-party models or specifying a custom userDataDir."
+  }
+}
