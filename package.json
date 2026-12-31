@@ -2,7 +2,7 @@
   "name": "dsh-qianwen-bridge",
   "displayName": "DSH 千问 Bridge",
   "description": "把本机已登录的千问桌面端（Qianwen，非千问办公）模型接入 DeepSeek Harness：纯本地纯 JS 离线签名，无需千问进程或调试端口，支持流式、思考过程、按模型的推理等级选择、工具调用与积分读数，并在设置中提供类似 Trae / WorkBuddy 的千问桌面端管理卡片（账号 / 模型 / 设置 / 诊断）。",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": "l77788",
   "license": "MIT",
   "repository": {

@@ -10,7 +10,7 @@
 
 - **`sign` 纯算法复现**：WSG 签名即 `uint16BE(15351) || HMAC-SHA1(record_secret, value_to_sign)`，小写 hex；与千问桌面端 `quantum.wsg.sign` 输出逐字节一致。
 - **`X-U-SIGN-WG` 本地生成**：`MD5(vcode前5位 + serviceTicket + uId + nickname + vcode末位)` 大写后，用 WSG AES-128-CBC（record secret 派生 key=IV）加密；配合 `X-U-KPS-WG`、`X-U-VCODE` 直接通过原生鉴权。
-- **本机原生票据读取**：只读 `%LOCALAPPDATA%\Qianwen\User Data\qianwen_user_info\*`（外层 WSG AES + 内层 Chromium v10 AES-256-GCM；主密钥来自 `Local State` 的 DPAPI 封装，经 PowerShell `ProtectedData` 解出一次并缓存）。不打开被千问独占锁定的 Cookies SQLite，**千问运行中或完全关闭时都能读**。
+- **本机原生票据读取**：只读 `%LOCALAPPDATA%\Qianwen\User Data\qianwen_user_info\*`（外层 WSG AES + 内层 Chromium v10 AES-256-GCM；主密钥来自 `Local State` 的 DPAPI 封装，经 PowerShell `ProtectedData` 在当前进程内存中解出并校验，**不写入磁盘**）。不打开被千问独占锁定的 Cookies SQLite，**千问运行中或完全关闭时都能读**。
 - **零进程依赖**：不启动/不连接 `qianwen.exe`，不需要 `--remote-debugging-port`，不加载官方 DLL，不读 DOM，不修改千问文件与系统代理。
 
 数据流：
@@ -75,7 +75,7 @@ DSH（pi-ai openai-completions）
 
 ## 本机缓存与隐私
 
-- 本机关联缓存目录 `~/.dsh/qianwen-bridge/`（权限 0600）：仅存放解出的 OS Crypt 主密钥 hex 与一次随机生成的设备标识（`utdid`/加密后的 `ut`/`uidWsg`）。`serviceTicket`、`kpsWg` 等登录票据只在内存中使用，不写入缓存、不打印日志、不上报第三方。
+- 本机关联缓存目录 `~/.dsh/qianwen-bridge/`：磁盘上只保留随机生成的设备标识 `device.json`（`utdid`/加密后的 `ut`/`uidWsg`，权限 0600）。**OS Crypt 主密钥、`serviceTicket`、`kpsWg` 等登录凭据只在进程内存中使用**，不写入缓存、不打印日志、不上报第三方。v0.4.2 起旧版遗留的明文主密钥缓存 `os-crypt-key.hex` 会在加载时先被同长度零字节覆盖再删除，之后每次需要时重新经 DPAPI 解到内存中。
 - 上游请求只访问固定 HTTPS 白名单：`chat2.qianwen.com/v1/chat/completions`、`qwen-agent-api.qianwen.com/api/v1/agent/model/panel`、`member.qianwen.com/api/entitlement/credits/query`；禁止重定向、不携带任意外部 URL。
 - 使用这些模型会消耗千问账号自身的积分/额度，请自行确认符合千问用户协议。停用插件不会修改千问文件或账号状态。
 
